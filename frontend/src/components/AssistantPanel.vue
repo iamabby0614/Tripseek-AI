@@ -106,16 +106,12 @@ function parts(message) {
         "
       >
         <p
-          v-if="message.role === 'user' || message.demo || message.officialOnly"
+          v-if="message.role !== 'user' && (message.demo || message.officialOnly)"
           class="mb-1 text-[11px] font-bold opacity-70"
         >
           {{
             tr(
-              message.role === "user"
-                ? "你"
-                : message.demo
-                  ? "示範助手"
-                  : "官方旅遊警示",
+              message.demo ? "示範助手" : "官方旅遊警示",
             )
           }}
         </p>
