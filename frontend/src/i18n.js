@@ -4,6 +4,7 @@ import { watch } from "vue";
 // Original phrases are stable translation keys. API identifiers stay unchanged.
 export const english = {
   展示模式: "Demo mode",
+  展示資料: "Demo data",
   來回機票展示價: "Example round-trip airfare",
   "展示收藏僅保存在此瀏覽器。":
     "Demo favorites are saved only in this browser.",
@@ -15,7 +16,7 @@ export const english = {
   "輸入來回機票預算，探索符合票價條件的目的地與景點。":
     "Enter your round-trip airfare budget to explore destinations and attractions within your fare limit.",
   "額度不足，暫時無法確認機票參考價。":
-    "Quota exhausted. Airfare reference prices cannot be confirmed right now.",
+    "Demo data",
   "機票資料不完整，請重新搜尋。":
     "Airfare data is incomplete. Please search again.",
   來回機票參考價: "Round-trip airfare reference price",
@@ -236,9 +237,9 @@ export const english = {
   分: "min",
   天: "days",
 
-  "額度不足，請稍後再試。": "Quota reached. Please try again later.",
+  "額度不足，請稍後再試。": "Demo data",
   "AI 體驗額度已用完或暫時達到使用上限，請稍後再試。您仍可瀏覽目的地與使用收藏功能。":
-    "The AI quota or rate limit has been reached. Please try again later. You can still browse destinations and use favorites.",
+    "Demo data",
   "航班供應商暫時忙碌，請稍後再試。":
     "The flight provider is temporarily busy. Please try again later.",
   "航班服務連線失敗或逾時，請稍後再試。":

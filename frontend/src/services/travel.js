@@ -55,36 +55,78 @@ async function request(path, { timeoutMs = 210000, signal, ...options } = {}) {
 const budgetSearchCache = new Map(),
   pendingBudgetSearches = new Map();
 const searchForms = new Map();
-const persistedSearchKey = 'tripseek-completed-search-v1';
+const persistedSearchKey = "tripseek-completed-search-v2";
 function saveCompletedSearch(key, value) {
-  if (value.partial || value.pending_count || ['running','failed'].includes(value.search_status)) return value;
-  const entry = {key,at:Date.now(),ttl:value.demo ? 60000 : 300000,value};
-  budgetSearchCache.set(key,entry);
-  if (budgetSearchCache.size > 30) budgetSearchCache.delete(budgetSearchCache.keys().next().value);
-  try { sessionStorage.setItem(persistedSearchKey,JSON.stringify(entry)); } catch { /* optional cache */ }
+  if (
+    value.partial ||
+    value.pending_count ||
+    ["running", "failed"].includes(value.search_status)
+  )
+    return value;
+  const entry = {
+    key,
+    at: Date.now(),
+    ttl: value.demo ? 60000 : 300000,
+    value,
+  };
+  budgetSearchCache.set(key, entry);
+  if (budgetSearchCache.size > 30)
+    budgetSearchCache.delete(budgetSearchCache.keys().next().value);
+  try {
+    sessionStorage.setItem(persistedSearchKey, JSON.stringify(entry));
+  } catch {
+    /* optional cache */
+  }
   return value;
 }
 function completedSearch(key, budget) {
   let entry = budgetSearchCache.get(key);
   if (!entry) {
-    try { entry=JSON.parse(sessionStorage.getItem(persistedSearchKey)||'null'); } catch { return null; }
+    try {
+      entry = JSON.parse(sessionStorage.getItem(persistedSearchKey) || "null");
+    } catch {
+      return null;
+    }
   }
-  if (!entry || !Number.isFinite(entry.at) || ![60000,300000].includes(entry.ttl) || entry.key!==key || Date.now()<entry.at || Date.now()-entry.at >= entry.ttl || entry.ttl>300000) return null;
-  const result=entry.value;
-  if (!result || result.partial || result.pending_count || ['running','failed'].includes(result.search_status) ||
-      result.budget_type!=='airfare' || !Array.isArray(result.destinations) || !Array.isArray(result.comparisons) ||
-      result.destinations.some(d=>!Number.isInteger(d.id)||d.status!=='fits'||d.currency!=='TWD'||
-        !Number.isFinite(d.price)||d.price<=0||d.price>budget)) return null;
-  if (result.search_id) searchForms.set(result.search_id,JSON.parse(key)[0]);
+  if (
+    !entry ||
+    !Number.isFinite(entry.at) ||
+    ![60000, 300000].includes(entry.ttl) ||
+    entry.key !== key ||
+    Date.now() < entry.at ||
+    Date.now() - entry.at >= entry.ttl ||
+    entry.ttl > 300000
+  )
+    return null;
+  const result = entry.value;
+  if (
+    !result ||
+    result.partial ||
+    result.pending_count ||
+    ["running", "failed"].includes(result.search_status) ||
+    result.budget_type !== "airfare" ||
+    !Array.isArray(result.destinations) ||
+    !Array.isArray(result.comparisons) ||
+    result.destinations.some(
+      (d) =>
+        !Number.isInteger(d.id) ||
+        d.status !== "fits" ||
+        d.currency !== "TWD" ||
+        !Number.isFinite(d.price) ||
+        d.price <= 0 ||
+        d.price > budget,
+    )
+  )
+    return null;
+  if (result.search_id) searchForms.set(result.search_id, JSON.parse(key)[0]);
   return structuredClone(result);
 }
 
-function flightExample(form, quota = false) {
-  const result = demoSearch(form);
-  const en = i18n.global.locale.value === 'en';
-  return {...result, notice: en
-    ? (quota ? 'Quota exhausted. These are demonstration data.' : 'Live flight data unavailable. These are demonstration data.')
-    : (quota ? '額度不足，此為展示資料。' : '暫時無法查詢航班，此為展示資料。')};
+function flightExample(form) {
+  return {
+    ...demoSearch(form),
+    notice: i18n.global.locale.value === "en" ? "Demo data" : "展示資料",
+  };
 }
 function budgetFallback(result, form) {
   if (
@@ -92,7 +134,7 @@ function budgetFallback(result, form) {
     (result.fallback_reason === "quota" || /額度/.test(result.notice || ""))
   ) {
     pauseUnavailableService("flights");
-    return flightExample(form, true);
+    return flightExample(form);
   }
   if (result?.search_status === "failed") return flightExample(form);
   return result;
@@ -138,7 +180,10 @@ export async function searchBudgetTrips(form, { signal } = {}) {
     } catch (error) {
       if (signal?.aborted || !fallbackAllowed(error)) throw error;
       pauseUnavailableService("flights");
-      return saveCompletedSearch(key, flightExample(payload, [402,429].includes(error.status)));
+      return saveCompletedSearch(
+        key,
+        flightExample(payload),
+      );
     }
     const fallback = budgetFallback(result, payload);
     if (fallback !== result) return saveCompletedSearch(key, fallback);
@@ -173,7 +218,10 @@ export async function getBudgetProgress(searchId, budget, { signal } = {}) {
   } catch (error) {
     if (signal?.aborted || !form || !fallbackAllowed(error)) throw error;
     pauseUnavailableService("flights");
-    return flightExample({ ...form, budget }, [402,429].includes(error.status));
+    return flightExample(
+      { ...form, budget },
+      [402, 429].includes(error.status),
+    );
   }
   if (form) {
     const fallback = budgetFallback(result, { ...form, budget });
@@ -185,18 +233,23 @@ export async function getBudgetProgress(searchId, budget, { signal } = {}) {
   return result;
 }
 export { getFavorites, addFavorite, removeFavorite } from "./favorites";
-let assistantFallbackReason = 'unavailable';
+let assistantFallbackReason = "unavailable";
 function assistantExample(question, reason) {
   const locale = i18n.global.locale.value;
-  const messages = locale === 'en'
-    ? {demo:'This site is running in demo mode; no LLM request was made.', quota:'The AI quota or daily allowance has been reached.', unavailable:'The AI backend could not be reached or could not complete the response. Please try again later.'}
-    : {demo:'此網站目前為純展示模式，這次沒有呼叫 LLM。', quota:'AI 額度或每日體驗次數已達上限。', unavailable:'AI 後端未連線或暫時無法完成回覆，請稍後再試。'};
+  const notice = locale === "en" ? "Demo data" : "展示資料";
   const result = demoAnswer(question, locale);
-  return {...result, fallback_reason:reason, answer:`${messages[reason]}\n\n${result.answer}`};
+  return {
+    ...result,
+    fallback_reason: reason,
+    answer: `${notice}\n\n${result.answer}`,
+  };
 }
 export async function askAssistant(question, searchId, history = [], onDelta) {
   if (useDemoNow("assistant"))
-    return assistantExample(question, demoOnly() ? 'demo' : assistantFallbackReason);
+    return assistantExample(
+      question,
+      demoOnly() ? "demo" : assistantFallbackReason,
+    );
   const body = JSON.stringify({
     question,
     search_id: searchId,
@@ -211,7 +264,10 @@ export async function askAssistant(question, searchId, history = [], onDelta) {
     });
   } catch (error) {
     if (!fallbackAllowed(error)) throw error;
-    assistantFallbackReason = [402,429].includes(error.status) || /額度|使用上限/.test(error.message) ? 'quota' : 'unavailable';
+    assistantFallbackReason =
+      [402, 429].includes(error.status) || /額度|使用上限/.test(error.message)
+        ? "quota"
+        : "unavailable";
     pauseUnavailableService("assistant");
     return assistantExample(question, assistantFallbackReason);
   }
@@ -251,7 +307,8 @@ async function streamAssistant(body, onDelta) {
       if (event.error)
         throw Object.assign(Error(event.error), {
           status: event.status,
-          unavailable: event.status >= 500 || event.code === 'assistant_unavailable',
+          unavailable:
+            event.status >= 500 || event.code === "assistant_unavailable",
         });
       if (typeof event.delta === "string") onDelta(event.delta);
       if (event.done && event.result?.answer) {
