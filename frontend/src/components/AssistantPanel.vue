@@ -66,7 +66,7 @@ function parts(message) {
         v-if="messages.length"
         @click="travel.clearChat()"
         :disabled="chatting"
-        class="text-xs text-muted"
+        class="shrink-0 rounded-xl bg-logo px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-logo disabled:cursor-not-allowed disabled:opacity-50"
       >
         {{ tr("清除對話") }}
       </button>
