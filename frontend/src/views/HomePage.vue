@@ -117,7 +117,7 @@ onUnmounted(() => clearInterval(catalogTimer));
           {{ tr(error) }}
         </p>
         <p
-          v-if="!searching && travel.searchMeta?.notice"
+          v-if="!searching && destinations.length && travel.searchMeta?.notice"
           role="status"
           class="mb-4 rounded-xl bg-soft p-4 text-sm"
         >
