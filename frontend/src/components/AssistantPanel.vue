@@ -170,7 +170,6 @@ function parts(message) {
         v-model="question"
         @keydown="sendOnEnter"
         maxlength="500"
-        :disabled="chatting"
         rows="3"
         class="w-full resize-y rounded-xl border border-line p-3 text-sm"
         :placeholder="tr('例如：想去日本五天，喜歡美食和歷史景點')"

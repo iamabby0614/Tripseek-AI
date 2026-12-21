@@ -395,3 +395,19 @@ it("ignores completion from a previous search after the user changes conditions"
   expect(store.destinations.map((d) => d.id)).toEqual([2]);
   expect(store.searchMeta.search_id).toBe("new");
 });
+
+it("preserves the next draft during an active reply and when that reply fails", async () => {
+  let reject;
+  api.askAssistant.mockReturnValue(new Promise((resolve, fail) => { reject = fail; }));
+  const store = useTravelStore();
+  store.question = "First question";
+  const reply = store.askAI();
+  store.question = "Next question";
+  await store.askAI();
+  expect(store.question).toBe("Next question");
+  expect(api.askAssistant).toHaveBeenCalledTimes(1);
+  reject(Error("offline"));
+  await reply;
+  expect(store.question).toBe("Next question");
+  expect(store.chatting).toBe(false);
+});

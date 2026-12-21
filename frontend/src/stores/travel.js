@@ -345,12 +345,13 @@ export const useTravelStore = defineStore("travel", () => {
         answerMessage.streaming = false;
         answerMessage.incomplete = true;
       } else messages.value.pop();
-      question.value = content;
+      if (!question.value) question.value = content;
     } finally {
       chatting.value = false;
     }
   }
   async function askAI() {
+    if (chatting.value || loading.value || !question.value.trim()) return;
     const text = question.value;
     question.value = "";
     await sendQuestion(text);
