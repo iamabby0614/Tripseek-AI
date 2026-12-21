@@ -55,6 +55,30 @@ async function request(path, { timeoutMs = 210000, signal, ...options } = {}) {
 const budgetSearchCache = new Map(),
   pendingBudgetSearches = new Map();
 const searchForms = new Map();
+const persistedSearchKey = 'tripseek-completed-search-v1';
+function saveCompletedSearch(key, value) {
+  if (value.partial || value.pending_count || ['running','failed'].includes(value.search_status)) return value;
+  const entry = {key,at:Date.now(),ttl:value.demo ? 60000 : 300000,value};
+  budgetSearchCache.set(key,entry);
+  if (budgetSearchCache.size > 30) budgetSearchCache.delete(budgetSearchCache.keys().next().value);
+  try { sessionStorage.setItem(persistedSearchKey,JSON.stringify(entry)); } catch { /* optional cache */ }
+  return value;
+}
+function completedSearch(key, budget) {
+  let entry = budgetSearchCache.get(key);
+  if (!entry) {
+    try { entry=JSON.parse(sessionStorage.getItem(persistedSearchKey)||'null'); } catch { return null; }
+  }
+  if (!entry || !Number.isFinite(entry.at) || ![60000,300000].includes(entry.ttl) || entry.key!==key || Date.now()<entry.at || Date.now()-entry.at >= entry.ttl || entry.ttl>300000) return null;
+  const result=entry.value;
+  if (!result || result.partial || result.pending_count || ['running','failed'].includes(result.search_status) ||
+      result.budget_type!=='airfare' || !Array.isArray(result.destinations) || !Array.isArray(result.comparisons) ||
+      result.destinations.some(d=>!Number.isInteger(d.id)||d.status!=='fits'||d.currency!=='TWD'||
+        !Number.isFinite(d.price)||d.price<=0||d.price>budget)) return null;
+  if (result.search_id) searchForms.set(result.search_id,JSON.parse(key)[0]);
+  return structuredClone(result);
+}
+
 function flightExample(form, quota = false) {
   const result = demoSearch(form);
   const en = i18n.global.locale.value === 'en';
@@ -96,19 +120,10 @@ export async function searchBudgetTrips(form, { signal } = {}) {
     budget_type: "airfare",
     locale: i18n.global.locale.value,
   };
+  const key = JSON.stringify([payload]);
+  const cached = !signal && completedSearch(key, payload.budget);
+  if (cached) return cached;
   if (useDemoNow("flights")) return demoSearch(payload);
-  const key = JSON.stringify([
-    payload.origin,
-    payload.start,
-    payload.end,
-    payload.country,
-    payload.budget,
-    payload.locale,
-    payload.budget_type,
-  ]);
-  const cached = budgetSearchCache.get(key);
-  if (!signal && cached && Date.now() - cached.at < 45000)
-    return structuredClone(cached.value);
   if (!signal && pendingBudgetSearches.has(key))
     return structuredClone(await pendingBudgetSearches.get(key));
   const task = (async () => {
@@ -123,10 +138,10 @@ export async function searchBudgetTrips(form, { signal } = {}) {
     } catch (error) {
       if (signal?.aborted || !fallbackAllowed(error)) throw error;
       pauseUnavailableService("flights");
-      return flightExample(payload, [402,429].includes(error.status));
+      return saveCompletedSearch(key, flightExample(payload, [402,429].includes(error.status)));
     }
     const fallback = budgetFallback(result, payload);
-    if (fallback !== result) return fallback;
+    if (fallback !== result) return saveCompletedSearch(key, fallback);
     if (!validAirfareRecommendations(result, form.budget))
       throw Error("機票資料不完整，請重新搜尋。");
     if (result.search_id) {
@@ -134,18 +149,7 @@ export async function searchBudgetTrips(form, { signal } = {}) {
         searchForms.delete(searchForms.keys().next().value);
       searchForms.set(result.search_id, payload);
     }
-    if (
-      !result.partial &&
-      !result.pending_count &&
-      !["running", "failed"].includes(result.search_status)
-    ) {
-      if (budgetSearchCache.size >= 30)
-        budgetSearchCache.delete(budgetSearchCache.keys().next().value);
-      budgetSearchCache.set(key, {
-        at: Date.now(),
-        value: structuredClone(result),
-      });
-    }
+    saveCompletedSearch(key, result);
     return result;
   })();
   if (!signal) pendingBudgetSearches.set(key, task);
@@ -177,6 +181,7 @@ export async function getBudgetProgress(searchId, budget, { signal } = {}) {
   }
   if (!validAirfareRecommendations(result, budget))
     throw Error("機票資料不完整，請重新搜尋。");
+  if (form) saveCompletedSearch(JSON.stringify([form]), result);
   return result;
 }
 export { getFavorites, addFavorite, removeFavorite } from "./favorites";

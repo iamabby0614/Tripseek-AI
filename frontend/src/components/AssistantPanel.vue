@@ -36,7 +36,7 @@ function parts(message) {
     index = pattern.lastIndex;
   }
   result.push({ text: message.content.slice(index) });
-  return result;
+  return result.map(part => ({...part, text: message.role === "assistant" ? part.text.replace(/\*+/g, "") : part.text}));
 }
 </script>
 <template>
