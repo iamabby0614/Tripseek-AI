@@ -8,6 +8,12 @@ defineProps({ expanded: { type: Boolean, default: false } });
 const travel = useTravelStore();
 const { messages, question, chatting, loading, chatError } =
   storeToRefs(travel);
+function sendOnEnter(event) {
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  if (!event.repeat && !loading.value && !chatting.value && question.value.trim())
+    event.currentTarget.form?.requestSubmit();
+}
 function safeUrl(value) {
   try {
     const u = new URL(value);
@@ -162,6 +168,7 @@ function parts(message) {
       <label for="ask" class="sr-only"> {{ tr("你的問題") }} </label><textarea
         id="ask"
         v-model="question"
+        @keydown="sendOnEnter"
         maxlength="500"
         :disabled="chatting"
         rows="3"
